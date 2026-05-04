@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Face Recognition Attendance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <main class="page-shell">
+    <section class="hero">
+      <div class="brand-row">
+        <div class="brand-block">
+          <div>
+            <p class="kicker">SRM Institute of Science and Technology</p>
+            <h1>Face Recognition Attendance Dashboard</h1>
+            <p class="campus-tag">SRM IST Trichy Campus</p>
+          </div>
+        </div>
+      </div>
+      <p class="subtitle">Live period-wise attendance for {{ status.total_students }} students across {{ period_count }} periods.</p>
+    </section>
+
+    {% if init_error %}
+    <section class="error-box">
+      <h2>Initialization Error</h2>
+      <p>{{ init_error }}</p>
+      <p>Fix dataset or dependencies, then restart the app.</p>
+    </section>
+    {% endif %}
+
+    <section class="status-grid">
+      <article class="status-card">
+        <span>Current Date</span>
+        <strong id="stat-date">{{ status.date }}</strong>
+      </article>
+      <article class="status-card">
+        <span>Current Time</span>
+        <strong id="stat-time">{{ status.time }}</strong>
+      </article>
+      <article class="status-card">
+        <span>Active Period</span>
+        <strong id="stat-period">{{ status.period if status.period else 'None' }}</strong>
+      </article>
+      <article class="status-card">
+        <span>Present Count</span>
+        <strong id="stat-present">{{ status.present_count }}</strong>
+      </article>
+      <article class="status-card status-card-wide">
+        <span>Attendance Engine</span>
+        <strong id="stat-running" class="{{ 'running' if status.running else 'stopped' }}">{{ 'Running' if status.running else 'Stopped' }}</strong>
+      </article>
+    </section>
+
+    <section class="period-timing-section">
+      <header>
+        <h2>Period Timings</h2>
+        <p>Each period is shown separately so timings are easy to identify.</p>
+      </header>
+      <div class="period-timing-grid">
+        {% for period, start_time, end_time in period_schedule %}
+        <article class="period-timing-card {{ 'active' if status.period == period else '' }}" data-period="{{ period }}">
+          <span class="period-label">Period {{ period }}</span>
+          <strong class="period-time">{{ start_time }} - {{ end_time }}</strong>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="video-and-log">
+      <article class="video-card">
+        <header>
+          <h2>Live Camera Feed</h2>
+          <p>Recognized names are drawn on the frame in real time.</p>
+        </header>
+        <div class="video-wrap">
+          <img id="video-feed" src="{{ url_for('video_feed') }}" alt="Live attendance feed" />
+        </div>
+      </article>
+
+      <article class="log-card">
+        <header>
+          <h2>Recent Recognitions</h2>
+          <p>Updates every 2 seconds.</p>
+        </header>
+        <ul id="recognized-list" class="recognized-list">
+          {% if status.recognized_recent %}
+            {% for name in status.recognized_recent %}
+            <li>{{ name }}</li>
+            {% endfor %}
+          {% else %}
+            <li class="muted">No recent recognitions</li>
+          {% endif %}
+        </ul>
+      </article>
+    </section>
+
+    <section class="reports-section">
+      <header>
+        <h2>Attendance Reports Generator</h2>
+        <p>Generate detailed reports for staff and admin. All reports are automatically downloaded as CSV files.</p>
+      </header>
+      
+      <div class="reports-grid">
+        <!-- Hourly Report -->
+        <article class="report-card">
+          <h3>📊 Hourly Report</h3>
+          <p>Attendance for each hour/period separately. Perfect for period-wise analysis and staff timesheet.</p>
+          <div class="report-controls">
+            <label for="hourly-date">Select Date:</label>
+            <input type="date" id="hourly-date" class="report-date-input" />
+            <div style="display:flex;gap:10px;margin-top:10px;">
+              <button class="report-btn-primary" onclick="generateHourlyReport('single')">Download Single Period</button>
+              <button class="report-btn-primary" onclick="generateHourlyReport('all')">Download All Periods</button>
+            </div>
+          </div>
+        </article>
+
+        <!-- Daily Report -->
+        <article class="report-card">
+          <h3>📅 Daily Report</h3>
+          <p>Complete attendance status (Present/Absent) for all students across all periods for a single day.</p>
+          <div class="report-controls">
+            <label for="daily-date">Select Date:</label>
+            <input type="date" id="daily-date" class="report-date-input" />
+            <button class="report-btn-primary" onclick="generateDailyReport()">Download Daily Report</button>
+          </div>
+        </article>
+
+        <!-- Weekly Summary Report -->
+        <article class="report-card">
+          <h3>📈 Weekly Summary Report</h3>
+          <p>Comprehensive weekly statistics including attendance percentage, class averages, and individual summaries.</p>
+          <div class="report-controls">
+            <label for="weekly-end-date">End Date (7 days prior):</label>
+            <input type="date" id="weekly-end-date" class="report-date-input" />
+            <button class="report-btn-primary" onclick="generateWeeklyReport()">Download Weekly Report</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="table-section">
+      <header>
+        <h2>Today Attendance Table</h2>
+        <p>Date-wise and period-wise statuses are saved in CSV.</p>
+      </header>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              {% for header in headers %}
+              <th>{{ header }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              {% for header in headers %}
+              {% set value = row[header] if row[header] else '-' %}
+              <td class="{{ 'present' if value == 'Present' else 'absent' if value == 'Absent' else '' }}">{{ value }}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
